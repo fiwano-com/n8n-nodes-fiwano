@@ -61,7 +61,7 @@ The trigger starts your workflow for any of these events:
 | `message.read` | WhatsApp, Instagram, Facebook |
 | `message.sent` | WhatsApp |
 | `message.failed` | WhatsApp, Instagram, Facebook |
-| `conversation.referral` (beta) | Instagram, Facebook |
+| `conversation.referral` | Instagram, Facebook |
 
 Choose the events in the trigger's **Event Types** — a new trigger starts with **Message Received** only; nothing you have not selected is delivered. HMAC-SHA256 signature verification is built in.
 
@@ -275,7 +275,7 @@ Key fields available in expressions after the trigger:
 | `{{ $json.data.media.expires_at }}` | ISO 8601 expiry timestamp — file deleted after this time |
 | `{{ $json.data.media.error }}` | Present only when the file is unavailable (the download from Meta failed, or the file is over 10 MB); `download_url` is then `null` |
 | `{{ $json.data.caption }}` | Text the user wrote together with media or a share (all channels). Plain text messages use `data.text` instead |
-| `{{ $json.data.referral.text }}` | (beta) Present when the conversation started from an ad or an m.me / ig.me link: the ad copy the user saw; `referral.source`, `.image_url`, `.ref`, `.raw` alongside (see [Referral context](#referral-context--ads-and-links-beta)) |
+| `{{ $json.data.referral.text }}` | Present when the conversation started from an ad or an m.me / ig.me link: the ad copy the user saw; `referral.source`, `.image_url`, `.ref`, `.raw` alongside (see [Referral context](#referral-context--ads-and-links)) |
 | `{{ $json.data.unsupported_type }}` | On `type: "unsupported"` — what Meta actually sent (see below) |
 | `{{ $json.data.upgrade_required }}` | `"pro"` if channel lacks a Pro license for this message |
 | `{{ $json.data.status }}` | On `message.delivered` / `read` / `failed` — `"delivered"`, `"read"`, `"failed"` |
@@ -309,11 +309,9 @@ When the user replies to a specific message (WhatsApp "Reply", Instagram/Messeng
 
 On Instagram and Facebook Messenger a user can share a post or a reel into the chat, or mention your account in their story. These arrive as `type: "share"` with `data.share_type` (`post`, `reel`, `story_mention`), `data.share.url` (Meta's link to the content; a story mention links to the story media), `data.share.expires_at` (story mentions only — about 24 h) and `data.caption` (text the user wrote with the share, if any — the shared post's own caption is not included). Nothing is downloaded and there is no `data.media` block: a post belongs to its author, and Meta does not allow storing story media.
 
-### Referral context — ads and links (beta)
+### Referral context — ads and links
 
 When a conversation starts from a Click-to-WhatsApp, Click-to-Instagram or Click-to-Messenger ad, or from an m.me / ig.me link with a `ref` parameter, the `message.received` that follows the click carries `data.referral`. An ice breaker or Get Started tap arrives as `type: "text"` and carries it the same way; for a message with several attachments it is on the first part only.
-
-> **Beta until November 2026.** The four normalised keys (`source`, `text`, `image_url`, `ref`) and the `conversation.referral` event may be adjusted; `raw` is guaranteed to stay exactly as it is, so anything built on `raw` is safe. If you plan to rely on the normalised keys or on `conversation.referral`, tell us at support@fiwano.com: should anything change, we will let you know before it does.
 
 | Expression | Value |
 |---|---|
@@ -325,7 +323,7 @@ When a conversation starts from a Click-to-WhatsApp, Click-to-Instagram or Click
 
 `text` and `image_url` are meant to go straight into an AI Agent prompt: the user is replying to an ad that said this and looked like this.
 
-**A returning user — `conversation.referral` (Instagram, Messenger).** When someone who already has a conversation with you clicks an ad or an m.me / ig.me link without writing, Meta sends the attribution as a separate event with no message: `data.from`, `data.from_name` and the same `data.referral` block. The click reopens the 24-hour window, so you may reply. Select **Conversation Referral** in the trigger's **Event Types** to receive it. WhatsApp has no equivalent — there the attribution always arrives with a message.
+**A returning user — `conversation.referral` (Instagram, Messenger).** When someone who already has a conversation with you clicks an ad or an m.me / ig.me link, Meta sends the attribution as a separate event with no message: `data.from`, `data.from_name` and the same `data.referral` block. The click reopens the 24-hour window, so you may reply. Select **Conversation Referral** in the trigger's **Event Types** to receive it. WhatsApp has no equivalent — there the attribution always arrives with a message.
 
 What to expect:
 

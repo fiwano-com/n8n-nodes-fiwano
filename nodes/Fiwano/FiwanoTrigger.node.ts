@@ -107,7 +107,7 @@ export class FiwanoTrigger implements INodeType {
 						name: 'Conversation Referral',
 						value: 'conversation.referral',
 						description:
-							'A returning user clicked an ad or an m.me / ig.me link into an existing conversation without writing (Instagram and Facebook only) (beta)',
+							'A returning user clicked an ad or an m.me / ig.me link into an existing conversation (Instagram and Facebook only)',
 					},
 					{
 						name: 'Message Delivered',
