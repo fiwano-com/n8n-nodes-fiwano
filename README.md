@@ -145,6 +145,10 @@ its event selection, so restoring is just setting the URL back.
 Leaving the **Webhook URL** field blank does *not* clear it — clearing is always the
 explicit toggle.
 
+An **Update** with nothing to send — no field added, or only empty text fields and
+switched-off toggles — fails with *Nothing to update* before any request is sent. To update
+only some items, put an IF node before it.
+
 ### Channel health
 
 Every channel returned by **Channel → Get** and **Channel → Get Many** carries `health`.

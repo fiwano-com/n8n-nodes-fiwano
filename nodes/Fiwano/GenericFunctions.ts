@@ -751,6 +751,22 @@ export function interactiveBody(input: InteractiveInput): { body?: IDataObject; 
 	return { problem: `Unknown interactive type: ${String(input.type)}` };
 }
 
+/**
+ * Channel → Update with nothing to send: no field added, or every value left
+ * out (empty text, Clear Webhook URL / Release Subscription Slot off). The API
+ * requires a JSON body, so the request could only fail with `422 Field
+ * required`; refusing locally names the fix instead. `PATCH {}` is not sent on
+ * purpose — a call that changes nothing still writes an audit entry.
+ */
+export function channelUpdateProblem(body: IDataObject): { message: string; description: string } | undefined {
+	if (Object.keys(body).length > 0) return undefined;
+	return {
+		message: 'Nothing to update: Update Fields has nothing to send',
+		description:
+			'Add a field with a value. Empty text fields and switched-off toggles send nothing, so an empty Webhook URL or Subscription ID never clears a webhook or releases a slot. To update only some items, put an IF node before this one.',
+	};
+}
+
 export function recipientProblem(recipient: unknown): { message: string; description: string } | undefined {
 	if (recipient !== null && typeof recipient === 'object') {
 		return {

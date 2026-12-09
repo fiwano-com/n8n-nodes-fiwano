@@ -13,6 +13,7 @@ import {
 import {
 	FiwanoSendFailedError,
 	SEND_OPERATIONS,
+	channelUpdateProblem,
 	fiwanoApiRequest,
 	fiwanoApiRequestBinary,
 	fiwanoSendFailedError,
@@ -291,10 +292,13 @@ async function executeChannel(
 			const target = ((fields.subscription_id as string) ?? '').trim();
 			if (target) body.subscription_id = target;
 		}
-		// An empty collection still sends PATCH {} (a harmless server-side no-op),
-		// exactly as before. Rejecting it locally would be a nicer signal, but it
-		// would newly fail workflows whose fields come from expressions that can
-		// legitimately resolve to empty — not worth breaking on an upgrade.
+		const updateProblem = channelUpdateProblem(body);
+		if (updateProblem) {
+			throw new NodeOperationError(this.getNode(), updateProblem.message, {
+				itemIndex: i,
+				description: updateProblem.description,
+			});
+		}
 		return fiwanoApiRequest.call(this, 'PATCH', `/channels/${pathSegment(channelId)}`, body);
 	}
 	if (operation === 'delete') {

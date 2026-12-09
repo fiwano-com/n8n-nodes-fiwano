@@ -24,6 +24,7 @@ const { NodeOperationError } = require('n8n-workflow');
 const {
 	FiwanoSendFailedError,
 	SEND_OPERATIONS,
+	channelUpdateProblem,
 	contentDispositionFilename,
 	fiwanoApiError,
 	interactiveBody,
@@ -327,6 +328,23 @@ check('Register Number sends pin only when given, trimmed, as a string', () => {
 	// A number from an expression becomes a string; the API checks the format.
 	assert.deepEqual(registerNumberBody(123456), { pin: '123456' });
 	assert.deepEqual(registerNumberBody('12a'), { pin: '12a' });
+});
+
+// ── Channel → Update with nothing to send ───────────────────────────────────
+check('Update with nothing to send is refused locally; any key in the body goes out', () => {
+	const problem = channelUpdateProblem({});
+	assert.ok(problem && problem.message.startsWith('Nothing to update'));
+	assert.match(problem.description, /IF node/);
+	// Destructive toggles and explicit false values are real requests, never "nothing".
+	for (const body of [
+		{ webhook_url: '' },
+		{ subscription_id: '' },
+		{ echo_statuses: false },
+		{ webhook_events: [] },
+		{ webhook_secret: 's' },
+	]) {
+		assert.equal(channelUpdateProblem(body), undefined, JSON.stringify(body));
+	}
 });
 
 console.log(`   ${checks} checks passed`);
