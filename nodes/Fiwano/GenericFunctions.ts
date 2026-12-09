@@ -225,6 +225,31 @@ function detailHint(detail: unknown): string | undefined {
 	return hint || undefined;
 }
 
+/**
+ * Next step for structured errors that carry a `code` but no `hint` of their
+ * own. Without it the per-status fallback would answer a registration `409`
+ * with the subscription-slot text, and a `429` with the send rate limit.
+ */
+const CODE_HINTS: Record<string, string> = {
+	whatsapp_pin_incorrect:
+		'Ask the number\'s owner for its current 6-digit two-step verification PIN and run Register Number again with PIN added in Additional Fields. A wrong PIN uses one of the few registration attempts Meta allows per number.',
+	number_not_registrable:
+		'Only an active WhatsApp channel whose number Meta reports as not registered can be registered here. Channel → Get shows the channel\'s health.reason; an inactive channel is reconnected with Generate Setup URL.',
+	registration_refused:
+		'The error is Meta\'s answer to the registration. Resolve what it names, then run Register Number again.',
+	too_many_attempts: 'Fiwano allows 3 registration attempts per channel per hour. Try again later.',
+	registration_rate_limited: 'Meta limits registration attempts per number. Try again later.',
+	registration_unconfirmed:
+		'Meta gave no definitive answer. Run Register Number again later: if the number got registered meanwhile, the call succeeds without registering again.',
+};
+
+/** Hint for a structured `detail` by its `code`, when the API gave no `hint`. */
+function codeHint(detail: unknown): string | undefined {
+	const record = asRecord(detail);
+	const code = record && typeof record.code === 'string' ? record.code : '';
+	return Object.prototype.hasOwnProperty.call(CODE_HINTS, code) ? CODE_HINTS[code] : undefined;
+}
+
 /** Actionable next step per status, so the workflow author isn't left guessing. */
 function statusHint(status: number | undefined, retryAfter: string | undefined): string | undefined {
 	switch (status) {
@@ -288,8 +313,8 @@ export function fiwanoApiError(node: INode, error: unknown, fallback: string): N
 	return new NodeApiError(node, payload, {
 		message,
 		// A structured detail's own `hint` names the fix for this exact request;
-		// the per-status hint is the generic fallback.
-		description: detailHint(body?.detail) ?? statusHint(status, retryAfter),
+		// a known `code` comes next; the per-status hint is the generic fallback.
+		description: detailHint(body?.detail) ?? codeHint(body?.detail) ?? statusHint(status, retryAfter),
 		httpCode: status !== undefined ? String(status) : undefined,
 	});
 }
@@ -307,6 +332,7 @@ export async function fiwanoApiRequest(
 	path: string,
 	body?: IDataObject,
 	qs?: IDataObject,
+	sendEmptyBody = false,
 ): Promise<IDataObject> {
 	const options: IHttpRequestOptions = {
 		method: method as IHttpRequestOptions['method'],
@@ -317,8 +343,14 @@ export async function fiwanoApiRequest(
 		},
 	};
 
+	// An empty body is dropped, as it always was, unless the endpoint requires a
+	// JSON body whose fields are all optional (Register Number without a PIN).
+	// n8n-core's axios adapter silently drops an empty object body, so `{}` has
+	// to go as the JSON string (Content-Type is already application/json).
 	if (body && Object.keys(body).length > 0) {
 		options.body = body;
+	} else if (sendEmptyBody) {
+		options.body = '{}';
 	}
 	if (qs && Object.keys(qs).length > 0) {
 		options.qs = qs;
@@ -551,6 +583,28 @@ const RECIPIENT_HELP =
  */
 export function pathSegment(value: unknown): string {
 	return encodeURIComponent(String(value).trim());
+}
+
+/**
+ * Send Text's request body. `preview_url` is sent only when Link Preview is on,
+ * so a node without the option sends exactly the request it sent before. An
+ * expression may give the string `"true"`; anything else means off.
+ */
+export function textBody(channelId: string, recipient: string, text: string, previewUrl: unknown): IDataObject {
+	const body: IDataObject = { channel_id: channelId, recipient, text };
+	const on = previewUrl === true || (typeof previewUrl === 'string' && previewUrl.trim().toLowerCase() === 'true');
+	if (on) body.preview_url = true;
+	return body;
+}
+
+/**
+ * Channel → Register Number's request body. The PIN is sent only when given
+ * (the API asks for it only after `whatsapp_pin_incorrect`); its format is
+ * checked by the API, which answers `422` naming the field.
+ */
+export function registerNumberBody(pin: unknown): IDataObject {
+	const value = pin === undefined || pin === null ? '' : String(pin).trim();
+	return value ? { pin: value } : {};
 }
 
 /**

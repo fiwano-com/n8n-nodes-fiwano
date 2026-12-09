@@ -30,9 +30,11 @@ const {
 	isFailedSend,
 	pathSegment,
 	recipientProblem,
+	registerNumberBody,
 	sendFailureHint,
 	subscriptionStatusFilter,
 	templateVariables,
+	textBody,
 } = require(join(ROOT, 'dist/nodes/Fiwano/GenericFunctions.js'));
 
 const NODE = { name: 'Fiwano', type: 'fiwano', typeVersion: 2, position: [0, 0], parameters: {} };
@@ -304,6 +306,27 @@ check('media download name: filename* wins over the ASCII fallback, both forms o
 	for (const none of [undefined, '', 'attachment', 'inline', 'attachment; filename=""', 42, ['attachment; filename=a']]) {
 		assert.equal(contentDispositionFilename(none), undefined);
 	}
+});
+
+// ── Send Text: Link Preview ─────────────────────────────────────────────────
+check('Send Text sends preview_url only when Link Preview is on', () => {
+	const base = { channel_id: 'c1', recipient: '15550001', text: 'https://a.test' };
+	// Absent / off: the exact request the node sent before the option existed.
+	for (const off of [undefined, false, '', 'false', 0, null, 'yes']) {
+		assert.deepEqual(textBody('c1', '15550001', 'https://a.test', off), base);
+	}
+	for (const on of [true, 'true', ' TRUE ']) {
+		assert.deepEqual(textBody('c1', '15550001', 'https://a.test', on), { ...base, preview_url: true });
+	}
+});
+
+// ── Channel → Register Number ────────────────────────────────────────────────
+check('Register Number sends pin only when given, trimmed, as a string', () => {
+	for (const none of [undefined, null, '', '   ']) assert.deepEqual(registerNumberBody(none), {});
+	assert.deepEqual(registerNumberBody(' 123456 '), { pin: '123456' });
+	// A number from an expression becomes a string; the API checks the format.
+	assert.deepEqual(registerNumberBody(123456), { pin: '123456' });
+	assert.deepEqual(registerNumberBody('12a'), { pin: '12a' });
 });
 
 console.log(`   ${checks} checks passed`);

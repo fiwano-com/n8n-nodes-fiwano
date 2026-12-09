@@ -38,6 +38,12 @@ export const channelOperations: INodeProperties = {
 			description: 'Retrieve many connected channels',
 		},
 		{
+			name: 'Register Number',
+			value: 'registerNumber',
+			action: 'Register a channel number',
+			description: 'Register a WhatsApp channel\'s number on the WhatsApp Business Platform without reconnecting — for a channel whose health is action_required because Meta reports the number is not registered. Returns the channel; health.status is ok on success.',
+		},
+		{
 			name: 'Update',
 			value: 'update',
 			action: 'Update a channel',
@@ -59,6 +65,42 @@ export const channelFields: INodeProperties[] = [
 		displayOptions: {
 			show: { resource: ['channel'], operation: ['get', 'update', 'delete'] },
 		},
+	},
+
+	// ── Register Number ──────────────────────────────────────────────
+	// Its own Channel ID entry: the shared one is keyed in the contract by its
+	// displayOptions, and widening them would show up as a changed parameter.
+	{
+		displayName: 'Channel ID',
+		name: 'channelId',
+		type: 'string',
+		default: '',
+		required: true,
+		description: 'The WhatsApp channel whose number to register (from Get Many or the Fiwano portal)',
+		displayOptions: {
+			show: { resource: ['channel'], operation: ['registerNumber'] },
+		},
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'registerAdditionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: {
+			show: { resource: ['channel'], operation: ['registerNumber'] },
+		},
+		options: [
+			{
+				displayName: 'PIN',
+				name: 'pin',
+				type: 'string',
+				typeOptions: { password: true },
+				default: '',
+				placeholder: 'e.g. 123456',
+				description: 'The number\'s current 6-digit two-step verification PIN. Leave it out on the first try; add it only after the error whatsapp_pin_incorrect. A wrong PIN uses one of the few registration attempts Meta allows per number.',
+			},
+		],
 	},
 
 	// ── Generate Setup URL ───────────────────────────────────────────

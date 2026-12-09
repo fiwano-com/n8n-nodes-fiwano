@@ -46,6 +46,7 @@ const NO_FREE_SLOT = {
  * `expect` fields:
  *   contains   — substring the message must carry (the actionable reason)
  *   status     — HTTP status the message must report, or null for none
+ *   notDescription — substring the description must NOT carry (a wrong generic hint)
  *   transport  — n8n intentionally replaces our message with its own network
  *                diagnosis, so the "Fiwano API error" prefix is not expected
  */
@@ -57,6 +58,16 @@ const CASES = [
 	['402 structured insufficient_credits (prepaid)', axiosError(402, { detail: { code: 'insufficient_credits', message: 'The prepaid subscription does not have enough credits to cover a WhatsApp channel today.', hint: 'Buy credits on the subscription\'s page in the portal (Billing), then retry.' } }), { contains: 'enough credits to cover a WhatsApp channel', status: 402, description: 'Buy credits' }],
 	['409 structured channel_limit_reached (prepaid)', axiosError(409, { detail: { code: 'channel_limit_reached', message: 'The prepaid subscription has reached its limit of WhatsApp channels.', hint: 'Contact Fiwano support to change the limit.' } }), { contains: 'limit of WhatsApp channels', status: 409, description: 'Contact Fiwano support' }],
 	['409 plain string falls back to the status hint', axiosError(409, { detail: 'Conflict' }), { contains: 'Conflict', status: 409, description: 'Release Subscription Slot' }],
+	// Register Number: structured errors with `code` + `message` but no `hint` get a hint by code,
+	// never the subscription-slot text (409) or the send rate limit (429).
+	['422 whatsapp_pin_incorrect (register)', axiosError(422, { detail: { code: 'whatsapp_pin_incorrect', message: 'Meta did not accept the PIN.', meta_code: 133005 } }), { contains: 'Meta did not accept the PIN.', status: 422, description: 'run Register Number again with PIN added' }],
+	['409 number_not_registrable (register)', axiosError(409, { detail: { code: 'number_not_registrable', message: 'Only an active WhatsApp channel can register its number.', meta_code: null } }), { contains: 'Only an active WhatsApp channel', status: 409, description: 'health.reason', notDescription: 'subscription slot' }],
+	['429 too_many_attempts (register)', axiosError(429, { detail: { code: 'too_many_attempts', message: 'Registration was tried 3 times in the last hour.', meta_code: null } }), { contains: 'tried 3 times', status: 429, description: '3 registration attempts per channel per hour', notDescription: 'accepted sends' }],
+	['422 registration_refused (register)', axiosError(422, { detail: { code: 'registration_refused', message: 'Meta refused.', meta_code: 100 } }), { contains: 'Meta refused.', status: 422, description: 'Meta\'s answer' }],
+	['502 registration_unconfirmed (register)', axiosError(502, { detail: { code: 'registration_unconfirmed', message: 'No answer from Meta.', meta_code: null } }), { contains: 'No answer from Meta.', status: 502, description: 'succeeds without registering again' }],
+	['503 number_state_unknown falls back to the status hint', axiosError(503, { detail: { code: 'number_state_unknown', message: 'Fiwano could not read the number\'s state from Meta. Try again later.' } }), { contains: 'could not read', status: 503, description: 'Retry shortly' }],
+	['unknown code with no hint keeps the status hint', axiosError(409, { detail: { code: 'something_new', message: 'New conflict.' } }), { contains: 'New conflict.', status: 409, description: 'Release Subscription Slot' }],
+	['code named like an Object property does not resolve', axiosError(409, { detail: { code: 'constructor', message: 'x' } }), { contains: 'x', status: 409, description: 'Release Subscription Slot' }],
 	['422 field list flattened', axiosError(422, { detail: [{ loc: ['body', 'text'], msg: 'Message text cannot be empty' }] }), { contains: 'text: Message text cannot be empty', status: 422 }],
 	['429 with Retry-After', axiosError(429, { detail: 'Rate limit exceeded' }, { 'retry-after': '3' }), { contains: 'Rate limit exceeded', status: 429, description: 'Retry after 3s' }],
 	['410 arraybuffer body (media download)', axiosError(410, Buffer.from(JSON.stringify({ detail: 'Media expired' }))), { contains: 'Media expired', status: 410 }],
@@ -110,6 +121,9 @@ for (const [name, input, expect] of CASES) {
 	}
 	if (expect.description && !(err.description ?? '').includes(expect.description)) {
 		fail(name, `description missing "${expect.description}" (got: ${err.description})`);
+	}
+	if (expect.notDescription && (err.description ?? '').includes(expect.notDescription)) {
+		fail(name, `description must not say "${expect.notDescription}" (got: ${err.description})`);
 	}
 	if (expect.noHeavyPayload) {
 		const kept = err.context?.data ?? err.errorResponse;

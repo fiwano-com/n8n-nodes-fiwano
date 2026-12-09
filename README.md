@@ -42,7 +42,7 @@ New accounts start with a **7-day free trial on the Pro tier** (full functionali
 | Resource | Operations |
 |----------|-----------|
 | Message | Send Text, Send Media, Send Interactive (buttons, cards, quick replies, list), Send Template (WhatsApp) |
-| Channel | Get Many, Get, Generate Setup URL, Exchange Setup Code, Update (webhook settings + subscription binding), Deactivate |
+| Channel | Get Many, Get, Generate Setup URL, Exchange Setup Code, Update (webhook settings + subscription binding), Register Number (WhatsApp), Deactivate |
 | Media | Download (saves received file as binary data, named as the original file) |
 | Contact | Get Profile (Instagram, Facebook — enriches sender with name, profile picture, follower count) |
 | Template | Get Many, Get, Create, Update, Delete (WhatsApp only) |
@@ -155,6 +155,14 @@ was detected. The channel stays active, but sends may fail until the cause is fi
 Meta or the same account is connected again with **Generate Setup URL**. A scheduled
 workflow that checks `health.status` can alert you. See
 [Channel health](https://fiwano.com/documentation/channels#channel-health).
+
+**WhatsApp number not registered.** Sometimes Meta does not accept the registration of a
+new WhatsApp number — for example, when it already has a two-step verification PIN. Fix it
+without reconnecting: **Channel → Register Number**. Run it without a PIN first; on
+`whatsapp_pin_incorrect`, ask the number's owner for its current 6-digit PIN and run it
+again with **PIN** added in Additional Fields. Meta allows only a few attempts per number, and a wrong PIN uses
+one. On success the node returns the channel with `health.status: ok`. See
+[Registering a WhatsApp number](https://fiwano.com/documentation/channels#registering-a-whatsapp-number).
 
 ### Subscription slots
 
@@ -484,6 +492,8 @@ Channel ID: <channel_id>
 Recipient: {{ $('Fiwano Trigger').item.json.data.from }}
 Text: Hello!
 ```
+
+**Link Preview** (Additional Fields) makes WhatsApp show a preview card for the first `http(s)://` link in the text; without it WhatsApp sends the link as plain text. Meta fetches the page when the message is sent, so it must be publicly reachable. Instagram and Messenger always show link previews, so the option has no effect there.
 
 Per-channel length caps are WhatsApp 4096, Facebook 2000, Instagram 1000, and Fiwano does not auto-split. Empty text and invalid recipients are refused before Meta is called — see [Requests Fiwano refuses before calling Meta](#requests-fiwano-refuses-before-calling-meta).
 

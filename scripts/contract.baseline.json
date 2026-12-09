@@ -36,6 +36,7 @@
             "exchangeCode",
             "get",
             "getAll",
+            "registerNumber",
             "setupUrl",
             "update"
           ],
@@ -155,6 +156,39 @@
               ]
             }
           }
+        },
+        "channelId[operation=registerNumber,resource=channel]": {
+          "type": "string",
+          "required": true,
+          "displayOptions": {
+            "show": {
+              "resource": [
+                "channel"
+              ],
+              "operation": [
+                "registerNumber"
+              ]
+            }
+          }
+        },
+        "registerAdditionalFields[operation=registerNumber,resource=channel]": {
+          "type": "collection",
+          "required": false,
+          "displayOptions": {
+            "show": {
+              "resource": [
+                "channel"
+              ],
+              "operation": [
+                "registerNumber"
+              ]
+            }
+          }
+        },
+        "registerAdditionalFields[operation=registerNumber,resource=channel].pin": {
+          "type": "string",
+          "required": false,
+          "displayOptions": null
         },
         "channelType[operation=setupUrl,resource=channel]": {
           "type": "options",
@@ -339,6 +373,25 @@
               ]
             }
           }
+        },
+        "textAdditionalFields[operation=send,resource=message]": {
+          "type": "collection",
+          "required": false,
+          "displayOptions": {
+            "show": {
+              "resource": [
+                "message"
+              ],
+              "operation": [
+                "send"
+              ]
+            }
+          }
+        },
+        "textAdditionalFields[operation=send,resource=message].previewUrl": {
+          "type": "boolean",
+          "required": false,
+          "displayOptions": null
         },
         "templateName[operation=sendTemplate,resource=message]": {
           "type": "string",

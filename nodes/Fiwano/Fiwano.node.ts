@@ -20,8 +20,10 @@ import {
 	isFailedSend,
 	pathSegment,
 	recipientProblem,
+	registerNumberBody,
 	subscriptionStatusFilter,
 	templateVariables,
+	textBody,
 } from './GenericFunctions';
 import { channelOperations, channelFields } from './ChannelDescription';
 import { messageOperations, messageFields } from './MessageDescription';
@@ -299,6 +301,18 @@ async function executeChannel(
 		const channelId = this.getNodeParameter('channelId', i) as string;
 		return fiwanoApiRequest.call(this, 'DELETE', `/channels/${pathSegment(channelId)}`);
 	}
+	if (operation === 'registerNumber') {
+		const channelId = this.getNodeParameter('channelId', i) as string;
+		const extra = this.getNodeParameter('registerAdditionalFields', i, {}) as IDataObject;
+		return fiwanoApiRequest.call(
+			this,
+			'POST',
+			`/channels/${pathSegment(channelId)}/register`,
+			registerNumberBody(extra.pin),
+			undefined,
+			true,
+		);
+	}
 	throw new NodeOperationError(this.getNode(), `Unknown channel operation: ${operation}`);
 }
 
@@ -343,11 +357,8 @@ async function executeMessage(
 
 	if (operation === 'send') {
 		const text = this.getNodeParameter('text', i) as string;
-		return fiwanoApiRequest.call(this, 'POST', '/messages/send', {
-			channel_id: channelId,
-			recipient,
-			text,
-		});
+		const extra = this.getNodeParameter('textAdditionalFields', i, {}) as IDataObject;
+		return fiwanoApiRequest.call(this, 'POST', '/messages/send', textBody(channelId, recipient, text, extra.previewUrl));
 	}
 
 	if (operation === 'sendTemplate') {

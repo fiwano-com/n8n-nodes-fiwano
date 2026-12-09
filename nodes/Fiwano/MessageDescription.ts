@@ -78,6 +78,27 @@ export const messageFields: INodeProperties[] = [
 		},
 	},
 
+	// ── Send Text: Optional Fields ───────────────────────────────────
+	{
+		displayName: 'Additional Fields',
+		name: 'textAdditionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: {
+			show: { resource: ['message'], operation: ['send'] },
+		},
+		options: [
+			{
+				displayName: 'Link Preview',
+				name: 'previewUrl',
+				type: 'boolean',
+				default: false,
+				description: 'Whether WhatsApp shows a preview card for the first http(s) link in the text. WhatsApp only: Instagram and Messenger always show link previews.',
+			},
+		],
+	},
+
 	// ── Send Template: Template Name ─────────────────────────────────
 	{
 		displayName: 'Template Name',
