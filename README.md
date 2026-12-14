@@ -211,7 +211,7 @@ Let the trigger register its own webhook on your channel(s).
    - **All Active Channels** — wire every connected channel (WhatsApp + Instagram + Facebook) that isn't already pointing elsewhere to this one trigger. One flow, three platforms.
    - **Specific Channel** — register on a single **Channel ID** (takes it over even if it already has a webhook).
 3. Choose **Event Types** — these are **written to** each channel's `webhook_events` (overwriting what was there). Leave it empty to have auto-setup wire only the URL and **leave the channel's existing events unchanged** (manage them in the portal or via **Channel → Update**). New nodes start with `message.received` selected.
-4. *(Recommended)* Set a **Webhook Secret** to verify incoming signatures — preferably on the **credential** (reused everywhere; see [Credentials](#credentials)). The trigger's own Webhook Secret field overrides it.
+4. *(Recommended)* Set a **Webhook Secret** to verify incoming signatures — preferably on the **credential** (reused everywhere; see [Credentials](#credentials)). To override it for one trigger, set **Webhook Secret** on the trigger's **Settings** tab; the Parameters tab then shows a note that an override is active.
 5. **Save and activate** the workflow — the trigger PATCHes the channel(s) with its webhook URL, events, and secret. Deactivating clears the webhook URL again (in "All" mode, only on channels still pointing at this trigger).
 
 Auto-setup requires n8n's **Production URL** to use HTTPS and not point to
@@ -232,7 +232,7 @@ Set **Webhook Auto-Setup** to **Manual** (no credential needed on the trigger).
    - `channel_id` — your channel
    - `webhook_url` — the Production URL from step 3
    - Leave `webhook_secret` empty to auto-generate one, or provide your own
-5. The response includes `webhook_secret` — copy it into the **Webhook Secret** field in the Trigger node
+5. The response includes `webhook_secret` — copy it into the **Webhook Secret** field on the credential, or on the Trigger node's **Settings** tab
 6. Re-save the workflow
 
 > **n8n must be publicly accessible.** Fiwano delivers webhooks over the internet. Local `localhost` won't work — use a reverse proxy, ngrok, or n8n Cloud.

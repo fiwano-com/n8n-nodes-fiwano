@@ -55,9 +55,29 @@ function discriminator(prop) {
 	const show = prop.displayOptions?.show;
 	if (!show) return '';
 	const parts = Object.entries(show)
-		.map(([k, v]) => `${k}=${[].concat(v).join('|')}`)
+		// Conditions such as { _cnd: { regex } } are objects: stringify them, or
+		// they all collapse to "[object Object]". Plain values keep their old form.
+		.map(([k, v]) => `${k}=${[].concat(v).map((x) => (x !== null && typeof x === 'object' ? JSON.stringify(x) : x)).join('|')}`)
 		.sort();
 	return parts.length ? `[${parts.join(',')}]` : '';
+}
+
+/**
+ * Whether marking this property required can never fail a saved node.
+ *
+ * n8n-workflow's required check (`addToIssuesIfMissing`) flags only an empty
+ * string/options/dateTime/multiOptions/resourceLocator value — never a boolean or
+ * a number — and the Workflow constructor fills each missing parameter with its
+ * default on load. So an options field whose default is a real option, a boolean
+ * or a number is never empty in a saved node, and `required: true` changes no
+ * outcome there.
+ */
+function neverEmpty(prop) {
+	if (prop.type === 'boolean' || prop.type === 'number') return true;
+	if (prop.type === 'options') {
+		return prop.default !== '' && (optionValues(prop) ?? []).includes(prop.default);
+	}
+	return false;
 }
 
 /** Flatten a property tree into `path -> shape`, keyed by stored `name` + visibility. */
@@ -73,6 +93,8 @@ function collectParams(props, prefix, out) {
 			// `displayOptions` decides whether a saved value stays reachable in the UI.
 			displayOptions: prop.displayOptions ?? null,
 		};
+		// Read from the live build only; non-enumerable, so never written to the baseline.
+		Object.defineProperty(out[path], 'neverEmpty', { value: neverEmpty(prop), enumerable: false });
 		if (prop.type === 'collection' && Array.isArray(prop.options)) {
 			collectParams(prop.options, path, out);
 		}
@@ -157,7 +179,11 @@ function cmpNode(name, before, after) {
 			breaking.push(`node "${name}": parameter "${path}" type ${was.type} -> ${now.type} — saved values may not deserialise`);
 		}
 		if (!was.required && now.required) {
-			breaking.push(`node "${name}": parameter "${path}" became REQUIRED — nodes saved without it now fail validation`);
+			if (now.neverEmpty) {
+				additions.push(`node "${name}": parameter "${path}" became required — safe, it always has a value (${now.type} with a valid default)`);
+			} else {
+				breaking.push(`node "${name}": parameter "${path}" became REQUIRED — nodes saved without it now fail validation`);
+			}
 		}
 		if (was.optionValues && now.optionValues) {
 			const dropped = was.optionValues.filter((v) => !now.optionValues.includes(v));

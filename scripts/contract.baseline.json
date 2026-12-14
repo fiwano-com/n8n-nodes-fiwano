@@ -1160,7 +1160,7 @@
       "parameters": {
         "autoSetup": {
           "type": "options",
-          "required": false,
+          "required": true,
           "optionValues": [
             "all",
             "channel",
@@ -1175,6 +1175,21 @@
             "show": {
               "autoSetup": [
                 "channel"
+              ]
+            }
+          }
+        },
+        "webhookSecretNotice[webhookSecret={\"_cnd\":{\"regex\":\"\\\\S\"}}]": {
+          "type": "notice",
+          "required": false,
+          "displayOptions": {
+            "show": {
+              "webhookSecret": [
+                {
+                  "_cnd": {
+                    "regex": "\\S"
+                  }
+                }
               ]
             }
           }

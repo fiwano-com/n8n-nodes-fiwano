@@ -71,6 +71,10 @@ export class FiwanoTrigger implements INodeType {
 					},
 				],
 				default: 'manual',
+				// Always has a value (default 'manual'), so required changes no outcome:
+				// n8n only flags a required options field that is '' or undefined, and
+				// it fills the default into every saved node on load.
+				required: true,
 				description:
 					'How this trigger\'s webhook URL gets registered on your Fiwano channel(s). "All Active Channels" and "Specific Channel" require a Fiwano API credential plus an externally reachable HTTPS Production URL (configure n8n WEBHOOK_URL when self-hosted), and register/unregister automatically when the workflow is (de)activated.',
 			},
@@ -85,11 +89,24 @@ export class FiwanoTrigger implements INodeType {
 				displayOptions: { show: { autoSetup: ['channel'] } },
 			},
 			{
+				displayName:
+					'A Webhook Secret is set in this node\'s Settings tab. It overrides the Webhook Secret on the Fiwano API credential.',
+				name: 'webhookSecretNotice',
+				type: 'notice',
+				default: '',
+				displayOptions: { show: { webhookSecret: [{ _cnd: { regex: '\\S' } }] } },
+			},
+			{
+				// isNodeSetting shows the field in the node's Settings tab; the value is
+				// still stored as parameters.webhookSecret, so saved workflows keep it.
+				// Moving it into a collection would change that path and silently drop
+				// existing secrets. The notice above keeps an override visible.
 				displayName: 'Webhook Secret',
 				name: 'webhookSecret',
 				type: 'string',
 				typeOptions: { password: true },
 				default: '',
+				isNodeSetting: true,
 				description:
 					'Secret used to verify HMAC-SHA256 signatures on incoming webhooks. In auto-setup mode it is also pushed to the channel(s). If left empty, the node falls back to the Webhook Secret stored on the Fiwano API credential; if that is also empty, signature verification is skipped (not recommended in production).',
 				hint: 'Overrides the credential\'s Webhook Secret. Leave empty to use the credential default.',
