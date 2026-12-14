@@ -2,7 +2,7 @@
 	// Two n8n rulesets apply to this package.
 	//   * eslint-plugin-n8n-nodes-base  — run by `npm run lint` (this config)
 	//   * @n8n/eslint-plugin-community-nodes — the Creator Portal verification
-	//     ruleset, run by `scripts/verification-lint.sh`
+	//     ruleset, run by the official scanner in `scripts/scan-package.sh`
 	// They disagree on connection types: n8n-nodes-base expects the ['main']
 	// literal, community-nodes requires NodeConnectionTypes.Main. The verification
 	// ruleset takes precedence, so the two rules below stay disabled.

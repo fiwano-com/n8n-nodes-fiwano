@@ -5,17 +5,13 @@
 # Run this before every release, and ideally before every commit that touches
 # nodes/ or credentials/. It is ordered cheapest-first so you fail fast.
 #
-#   ./scripts/verify.sh          # local gates only (fast, offline)
-#   ./scripts/verify.sh --full   # + official n8n scanner (network, ~1 min)
+#   ./scripts/verify.sh          # every gate; the scanner gate needs network
 #
 # Exit code 0 means every gate passed. Any non-zero means DO NOT publish.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-FULL=0
-[[ "${1:-}" == "--full" ]] && FULL=1
-
-PASS=0; FAIL=0; SKIP=0
+PASS=0; FAIL=0
 declare -a FAILED_GATES=()
 
 gate() {
@@ -121,43 +117,17 @@ for (const f of [...p.n8n.nodes, ...p.n8n.credentials]) {
 console.log(\"   icon present; every path in package.json n8n.{nodes,credentials} exists\");
 "'
 
-# 9. n8n's VERIFICATION ruleset against the working tree. This is the gate the
-#    Creator Portal applies; running it locally is the only way to see it before
-#    publishing, because the official scanner can only fetch from npm.
-#    The ruleset is the latest scanner on npm (the Portal's); --full requires it,
-#    a local run may fall back to the last installed one when offline.
-LINT_ARGS=()
-[[ $FULL -eq 1 ]] && LINT_ARGS=(--latest)
-gate "n8n verification ruleset (working tree)" ./scripts/verification-lint.sh "${LINT_ARGS[@]+"${LINT_ARGS[@]}"}"
+# 9. n8n's official scanner on the LOCAL package — the Creator Portal's own
+#    check, latest version, run before anything is public. Fails on warnings
+#    too: the scanner passes them, the Portal review does not. Provenance and the
+#    attested source need a published package; publish.yml scans those after
+#    `npm publish` with the same script. Network required.
+gate "Official n8n scanner (local package)" ./scripts/scan-package.sh
 
-# 10. The official scanner itself. Network + slow, and it reads the PUBLISHED
-#     package, so it validates the last release rather than your working tree —
-#     keep it as a final confirmation, not as your feedback loop.
-if [[ $FULL -eq 1 ]]; then
-  # The scanner exits 0 even when it reports errors, so its exit code is not a
-  # gate. Parse the summary line instead.
-  gate "Official n8n scanner (published package)" bash -c '
-    # Pin the resolved latest explicitly: a bare npx may reuse an older cached copy.
-    v=$(npm view @n8n/scan-community-package@latest version 2>/dev/null | tr -d "[:space:]")
-    [[ -n "$v" ]] || { echo "   could not read the scanner version from npm"; exit 1; }
-    out=$(npx --yes "@n8n/scan-community-package@$v" n8n-nodes-fiwano 2>&1)
-    printf "%s\n" "$out" | tail -25
-    errs=$(printf "%s" "$out" | grep -oE "[0-9]+ error" | head -1 | grep -oE "[0-9]+")
-    if [[ -n "$errs" && "$errs" -gt 0 ]]; then
-      printf "   %s error(s) in the PUBLISHED package. If this release fixes them, they clear once it is on npm.\n" "$errs"
-      exit 1
-    fi
-    exit 0
-  ' 
-else
-  printf '\n\033[1m── Official n8n scanner (published package)\033[0m\n\033[33m   SKIP\033[0m — re-run with --full before releasing\n'
-  SKIP=$((SKIP+1))
-fi
-
-printf '\n\033[1m════ %d passed, %d failed, %d skipped ════\033[0m\n' "$PASS" "$FAIL" "$SKIP"
+printf '\n\033[1m════ %d passed, %d failed ════\033[0m\n' "$PASS" "$FAIL"
 if [[ $FAIL -gt 0 ]]; then
   printf '\033[31mDO NOT PUBLISH.\033[0m Failed gates:\n'
   for g in "${FAILED_GATES[@]}"; do printf '  - %s\n' "$g"; done
   exit 1
 fi
-printf '\033[32mAll local gates passed.\033[0m\n'
+printf '\033[32mAll gates passed.\033[0m\n'

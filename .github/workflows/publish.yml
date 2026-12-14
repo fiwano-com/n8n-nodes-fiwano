@@ -22,7 +22,8 @@
 #   npm version patch    # or minor / major
 #   git push && git push --tags
 #
-# This triggers the workflow which builds, lints, and publishes to npm.
+# This triggers the workflow which builds, lints, publishes to npm, and then
+# scans the published version with n8n's official scanner.
 
 name: Publish to npm
 
@@ -67,3 +68,11 @@ jobs:
       # No NODE_AUTH_TOKEN: auth comes from the OIDC token via Trusted Publishing.
       - name: Publish to npm
         run: npm publish --provenance --access public
+
+      # The Creator Portal's check on the version just published: the official
+      # scanner, now with the provenance and attested-source checks a local scan
+      # cannot run. Any error or warning fails this step, so a package the Portal
+      # would reject shows up here in minutes, not in its review days later. The
+      # publish above has already happened; a red step here means "ship a fix".
+      - name: Scan the published version (Creator Portal check)
+        run: bash scripts/scan-package.sh --wait "n8n-nodes-fiwano@$(node -p "require('./package.json').version")"
