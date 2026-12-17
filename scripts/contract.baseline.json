@@ -52,6 +52,7 @@
           "type": "options",
           "required": false,
           "optionValues": [
+            "markRead",
             "send",
             "sendInteractive",
             "sendMedia",
@@ -359,6 +360,39 @@
               ]
             }
           }
+        },
+        "messageId[operation=markRead,resource=message]": {
+          "type": "string",
+          "required": true,
+          "displayOptions": {
+            "show": {
+              "resource": [
+                "message"
+              ],
+              "operation": [
+                "markRead"
+              ]
+            }
+          }
+        },
+        "markReadAdditionalFields[operation=markRead,resource=message]": {
+          "type": "collection",
+          "required": false,
+          "displayOptions": {
+            "show": {
+              "resource": [
+                "message"
+              ],
+              "operation": [
+                "markRead"
+              ]
+            }
+          }
+        },
+        "markReadAdditionalFields[operation=markRead,resource=message].typing": {
+          "type": "boolean",
+          "required": false,
+          "displayOptions": null
         },
         "text[operation=send,resource=message]": {
           "type": "string",
@@ -816,6 +850,11 @@
               "@version": [
                 2
               ]
+            },
+            "hide": {
+              "operation": [
+                "markRead"
+              ]
             }
           }
         },
@@ -829,6 +868,11 @@
               ],
               "@version": [
                 1
+              ]
+            },
+            "hide": {
+              "operation": [
+                "markRead"
               ]
             }
           }

@@ -597,6 +597,50 @@ export function textBody(channelId: string, recipient: string, text: string, pre
 	return body;
 }
 
+// ── Mark as Read ─────────────────────────────────────────────────────────────
+
+const MESSAGE_ID_HELP =
+	'Use {{ $json.data.message_id }} of the Fiwano Trigger event you are answering (message.received), unchanged — ' +
+	'not the message_id a send returns, which is a Fiwano ID.';
+
+/**
+ * Explain why a Message ID can never be marked read, or return `undefined`.
+ *
+ * Only an empty value and an object (a broken expression such as
+ * `{{ $json.data }}`, also in its `[object Object]` string form) are refused —
+ * neither names a message. Everything else goes to the API, which owns the
+ * real checks (a Fiwano message UUID is `400 invalid_message_id`).
+ */
+export function messageIdProblem(messageId: unknown): { message: string; description: string } | undefined {
+	const value = messageId === undefined || messageId === null ? '' : messageId;
+	if ((value !== null && typeof value === 'object') || String(value).trim().startsWith('[object')) {
+		return {
+			message: 'Message ID resolved to an object, not an identifier.',
+			description: `The expression returns a whole object — use its "message_id" field. ${MESSAGE_ID_HELP}`,
+		};
+	}
+	if (!String(value).trim()) {
+		return { message: 'Message ID is empty.', description: `The Message ID expression resolved to nothing. ${MESSAGE_ID_HELP}` };
+	}
+	return undefined;
+}
+
+/**
+ * Mark as Read's request body. `typing` is sent only when Show Typing Indicator
+ * is on (an expression may give the string `"true"`); the API's default is off.
+ */
+export function markReadBody(channelId: string, recipient: string, messageId: unknown, typing: unknown): IDataObject {
+	const body: IDataObject = { channel_id: channelId, recipient, message_id: String(messageId).trim() };
+	const on = typing === true || (typeof typing === 'string' && typing.trim().toLowerCase() === 'true');
+	if (on) body.typing = true;
+	return body;
+}
+
+/** A Mark as Read response Meta refused (`200` + `success: false`). */
+export function isRefusedMarkRead(response: IDataObject | undefined): boolean {
+	return Boolean(response && typeof response === 'object' && response.success === false);
+}
+
 /**
  * Channel → Register Number's request body. The PIN is sent only when given
  * (the API asks for it only after `whatsapp_pin_incorrect`); its format is

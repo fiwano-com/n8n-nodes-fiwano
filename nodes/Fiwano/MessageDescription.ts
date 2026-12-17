@@ -8,6 +8,12 @@ export const messageOperations: INodeProperties = {
 	displayOptions: { show: { resource: ['message'] } },
 	options: [
 		{
+			name: 'Mark as Read',
+			value: 'markRead',
+			action: 'Mark a message as read',
+			description: 'Show the user that their message was read and, optionally, that a reply is being typed. Requires a Pro license.',
+		},
+		{
 			name: 'Send Interactive',
 			value: 'sendInteractive',
 			action: 'Send an interactive message',
@@ -62,6 +68,42 @@ export const messageFields: INodeProperties[] = [
 		displayOptions: {
 			show: { resource: ['message'] },
 		},
+	},
+
+	// ── Mark as Read: Message ID ─────────────────────────────────────
+	{
+		displayName: 'Message ID',
+		name: 'messageId',
+		type: 'string',
+		default: '',
+		required: true,
+		placeholder: 'e.g. wamid.HBgMNTU1MTk5OTk5OTk5FQIAEhgg',
+		description: 'The incoming message, unchanged from the Fiwano Trigger event (data.message_id). WhatsApp marks this message and every earlier one read; Instagram and Messenger mark the whole conversation as seen.',
+		hint: 'Use {{ $json.data.message_id }} from a Fiwano Trigger',
+		displayOptions: {
+			show: { resource: ['message'], operation: ['markRead'] },
+		},
+	},
+
+	// ── Mark as Read: Optional Fields ────────────────────────────────
+	{
+		displayName: 'Additional Fields',
+		name: 'markReadAdditionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: {
+			show: { resource: ['message'], operation: ['markRead'] },
+		},
+		options: [
+			{
+				displayName: 'Show Typing Indicator',
+				name: 'typing',
+				type: 'boolean',
+				default: true,
+				description: 'Whether to also show "typing…" until your reply arrives. Meta hides it on its own after a few seconds (WhatsApp: up to about 25). Show it only when you are going to answer.',
+			},
+		],
 	},
 
 	// ── Send Text: Message Text ──────────────────────────────────────
@@ -595,6 +637,8 @@ export const messageFields: INodeProperties[] = [
 			'Sends Meta accepted (sent, queued) are never affected.',
 		displayOptions: {
 			show: { resource: ['message'], '@version': [2] },
+			// Mark as Read is not a send: a refusal never fails the node (see execute()).
+			hide: { operation: ['markRead'] },
 		},
 	},
 	{
@@ -608,6 +652,8 @@ export const messageFields: INodeProperties[] = [
 			'Sends Meta accepted (sent, queued) are never affected.',
 		displayOptions: {
 			show: { resource: ['message'], '@version': [1] },
+			// Mark as Read is not a send: a refusal never fails the node (see execute()).
+			hide: { operation: ['markRead'] },
 		},
 	},
 ];

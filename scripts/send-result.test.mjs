@@ -29,6 +29,9 @@ const {
 	fiwanoApiError,
 	interactiveBody,
 	isFailedSend,
+	isRefusedMarkRead,
+	markReadBody,
+	messageIdProblem,
 	pathSegment,
 	recipientProblem,
 	registerNumberBody,
@@ -59,6 +62,8 @@ check('sent / queued are successes, failed is a failure', () => {
 
 check('only the four send operations are classified', () => {
 	assert.deepEqual([...SEND_OPERATIONS].sort(), ['send', 'sendInteractive', 'sendMedia', 'sendTemplate']);
+	// Mark as Read is not a send: a refusal must never fail the node.
+	assert.equal(SEND_OPERATIONS.has('markRead'), false);
 });
 
 // ── sendFailureHint ──────────────────────────────────────────────────────────
@@ -345,6 +350,40 @@ check('Update with nothing to send is refused locally; any key in the body goes 
 	]) {
 		assert.equal(channelUpdateProblem(body), undefined, JSON.stringify(body));
 	}
+});
+
+// ── Mark as Read ─────────────────────────────────────────────────────────────
+check('Mark as Read body: message_id trimmed, typing only when on', () => {
+	const base = { channel_id: 'c1', recipient: '15550001', message_id: 'wamid.X' };
+	for (const off of [undefined, false, 'false', '', 0]) {
+		assert.deepEqual(markReadBody('c1', '15550001', ' wamid.X ', off), base, String(off));
+	}
+	for (const on of [true, 'true', ' TRUE ']) {
+		assert.deepEqual(markReadBody('c1', '15550001', 'wamid.X', on), { ...base, typing: true }, String(on));
+	}
+	// A numeric id from an expression is sent as a string.
+	assert.equal(markReadBody('c1', '1', 123, false).message_id, '123');
+});
+
+check('Message ID guard refuses only empty values and objects', () => {
+	for (const value of [undefined, null, '', '   ']) {
+		assert.match(messageIdProblem(value).message, /empty/, JSON.stringify(value));
+		assert.match(messageIdProblem(value).description, /data\.message_id/);
+	}
+	for (const value of [{ message_id: 'm' }, ['m'], '[object Object]']) {
+		assert.match(messageIdProblem(value).message, /object/, JSON.stringify(value));
+	}
+	// Everything else is the API's call (a Fiwano UUID is its 400 invalid_message_id).
+	for (const value of ['wamid.HBgM', 'm_abc', 'mid.xxx.2', '3f2c9a1e-0000-4000-8000-000000000000', 42]) {
+		assert.equal(messageIdProblem(value), undefined, JSON.stringify(value));
+	}
+});
+
+check('a Mark as Read refusal is recognised only by success: false', () => {
+	assert.equal(isRefusedMarkRead({ success: false, error: 'x', error_code: 100 }), true);
+	assert.equal(isRefusedMarkRead({ success: true, error: null, error_code: null }), false);
+	assert.equal(isRefusedMarkRead(undefined), false);
+	assert.equal(isRefusedMarkRead({}), false);
 });
 
 console.log(`   ${checks} checks passed`);

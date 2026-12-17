@@ -19,6 +19,9 @@ import {
 	fiwanoSendFailedError,
 	interactiveBody,
 	isFailedSend,
+	isRefusedMarkRead,
+	markReadBody,
+	messageIdProblem,
 	pathSegment,
 	recipientProblem,
 	registerNumberBody,
@@ -64,7 +67,7 @@ export class Fiwano implements INodeType {
 				location: 'outputPane',
 				whenToDisplay: 'beforeExecution',
 				displayCondition:
-					'={{ $parameter["resource"] === "message" && $parameter["errorOnSendFailure"] === false }}',
+					'={{ $parameter["resource"] === "message" && $parameter["operation"] !== "markRead" && $parameter["errorOnSendFailure"] === false }}',
 			},
 		],
 		properties: [
@@ -108,6 +111,9 @@ export class Fiwano implements INodeType {
 		// hint after the loop so the outcome is visible in the editor even though
 		// the node stays green.
 		let failedSendsAsItems = 0;
+		// Mark as Read calls Meta refused — always returned as items: the read
+		// receipt is cosmetic, and failing the node would stop the reply after it.
+		let refusedMarkReads = 0;
 
 		for (let i = 0; i < items.length; i++) {
 			const resource = this.getNodeParameter('resource', i) as string;
@@ -142,6 +148,8 @@ export class Fiwano implements INodeType {
 							throw fiwanoSendFailedError(this.getNode(), responseData, i);
 						}
 						failedSendsAsItems += 1;
+					} else if (operation === 'markRead' && isRefusedMarkRead(responseData)) {
+						refusedMarkReads += 1;
 					}
 				} else if (resource === 'template') {
 					responseData = await executeTemplate.call(this, operation, i);
@@ -211,6 +219,17 @@ export class Fiwano implements INodeType {
 				message:
 					`${count} send${count === 1 ? ' was' : 's were'} rejected by Meta (success: false, status: failed) and returned as ${count === 1 ? 'a normal item' : 'normal items'} — this node stays green by design. ` +
 					'Turn on "Error on Failed Send" to fail the run instead, or branch on {{ $json.success }}.',
+				type: 'warning',
+				location: 'outputPane',
+			});
+		}
+
+		if (refusedMarkReads > 0 && typeof this.addExecutionHints === 'function') {
+			const count = refusedMarkReads;
+			this.addExecutionHints({
+				message:
+					`Meta refused ${count === 1 ? 'one Mark as Read call' : `${count} Mark as Read calls`} (success: false; Meta's reason is in error and error_code). ` +
+					'The node stays green on purpose, so the reply after it still goes out.',
 				type: 'warning',
 				location: 'outputPane',
 			});
@@ -358,6 +377,24 @@ async function executeMessage(
 		});
 	}
 	const recipient = String(rawRecipient);
+
+	if (operation === 'markRead') {
+		const messageId: unknown = this.getNodeParameter('messageId', i);
+		const idProblem = messageIdProblem(messageId);
+		if (idProblem) {
+			throw new NodeOperationError(this.getNode(), idProblem.message, {
+				itemIndex: i,
+				description: idProblem.description,
+			});
+		}
+		const extra = this.getNodeParameter('markReadAdditionalFields', i, {}) as IDataObject;
+		return fiwanoApiRequest.call(
+			this,
+			'POST',
+			'/messages/mark-read',
+			markReadBody(channelId, recipient, messageId, extra.typing),
+		);
+	}
 
 	if (operation === 'send') {
 		const text = this.getNodeParameter('text', i) as string;

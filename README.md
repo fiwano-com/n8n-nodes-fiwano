@@ -26,7 +26,7 @@ One license covers a slot bundle: **1 WhatsApp + 1 Instagram + 1 Facebook Messen
 | Tier | Monthly | Capabilities |
 |------|---------|-------------|
 | Starter | $12 | Text messages in/out and delivery statuses |
-| Pro | $19 | Everything in Starter + inbound media and files, outbound media via HTTPS URL (signed URLs supported), interactive messages (buttons, cards, quick replies, lists), WhatsApp template management and sending |
+| Pro | $19 | Everything in Starter + inbound media and files, outbound media via HTTPS URL (signed URLs supported), interactive messages (buttons, cards, quick replies, lists), read receipts and typing indicator, WhatsApp template management and sending |
 
 New accounts start with a **7-day free trial on the Pro tier** (full functionality).
 
@@ -41,7 +41,7 @@ New accounts start with a **7-day free trial on the Pro tier** (full functionali
 
 | Resource | Operations |
 |----------|-----------|
-| Message | Send Text, Send Media, Send Interactive (buttons, cards, quick replies, list), Send Template (WhatsApp) |
+| Message | Send Text, Send Media, Send Interactive (buttons, cards, quick replies, list), Send Template (WhatsApp), Mark as Read (read receipt and typing indicator) |
 | Channel | Get Many, Get, Generate Setup URL, Exchange Setup Code, Update (webhook settings + subscription binding), Register Number (WhatsApp), Deactivate |
 | Media | Download (saves received file as binary data, named as the original file) |
 | Contact | Get Profile (Instagram, Facebook — enriches sender with name, profile picture, follower count) |
@@ -632,6 +632,45 @@ rate-limited your hosting provider); `100` also covers a file above the size cap
 
 > Channels without a Pro license return HTTP 402. Upgrade at [fiwano.com/billing](https://fiwano.com/billing).
 
+### Read receipt and typing indicator
+
+**Message → Mark as Read** shows the user that their message was read and, with
+**Show Typing Indicator**, that a reply is on its way — put it right after the trigger,
+before an AI agent or a slow step prepares the answer. **Requires a Pro license.**
+
+```
+Resource: Message → Operation: Mark as Read
+Channel ID: {{ $json.channel_id }}
+Recipient:  {{ $json.data.from }}
+Message ID: {{ $json.data.message_id }}
+Additional Fields → Show Typing Indicator: on
+```
+
+Pass `data.from` and `data.message_id` of the `message.received` event unchanged — the
+same fields on every channel. Not the `message_id` a send returns: that is a Fiwano ID,
+refused with HTTP 400 `invalid_message_id`.
+
+**Nodes after it read the trigger by name.** Like every operation, Mark as Read outputs
+its own result, so after it `{{ $json.data.text }}` is empty. In the AI agent and the
+reply, use `{{ $('Fiwano Trigger').item.json.data.text }}`,
+`{{ $('Fiwano Trigger').item.json.data.from }}` and
+`{{ $('Fiwano Trigger').item.json.channel_id }}` (with your trigger's node name).
+
+| | WhatsApp | Instagram, Messenger |
+|---|---|---|
+| Marked read | This message and every earlier one (blue ticks) | The whole conversation ("Seen") |
+| Typing indicator | Until your reply, up to about 25 seconds | Until your reply, a few seconds |
+
+- **Show typing only when you will answer** — Meta asks for this. Meta hides the
+  indicator on its own after the time above, even if your reply is not there yet.
+- **Not a message:** no `message_id`, no retries, no status webhooks. The item is
+  `success`, `error` (Meta's text) and `error_code` (Meta's code, e.g. `100` when
+  WhatsApp does not know the message).
+- **A refusal by Meta never fails the node** — a read receipt is not worth losing the
+  reply over. The item comes back with `success: false` and a note in the output pane;
+  **Error on Failed Send** does not apply here. Request errors (no Pro license, a Fiwano
+  message ID instead of the incoming one) fail the node as usual.
+
 ---
 
 ## Enriching Sender Profile (Instagram & Facebook)
@@ -652,6 +691,11 @@ Instagram and Facebook webhooks do not include the sender's name. Use **Contact 
 channel_id: {{ $json.channel_id }}
 recipient:  {{ $json.data.from }}
 ```
+
+**Show "typing…" while an AI agent prepares the answer:**
+Fiwano Trigger → **Message → Mark as Read** (Show Typing Indicator on) → AI Agent → **Message → Send Text**.
+The agent's prompt and the reply read the message from the trigger:
+`{{ $('Fiwano Trigger').item.json.data.text }}`, not `{{ $json.data.text }}`.
 
 **Only process text messages:**
 `IF → $json.data.type === 'text'`
