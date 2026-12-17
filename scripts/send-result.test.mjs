@@ -78,6 +78,10 @@ check('known Meta codes get a hint, unknown ones none, string codes accepted', (
 	assert.match(sendFailureHint(200), /Business Settings/);
 	assert.doesNotMatch(sendFailureHint(200), /routing|24 hours/);
 	assert.match(sendFailureHint(190), /Reconnect/);
+	assert.match(sendFailureHint(131062), /phone number/);
+	assert.match(sendFailureHint(131031), /Business Support Home/);
+	assert.match(sendFailureHint(131037), /display name/);
+	assert.match(sendFailureHint(10), /line of credit/);
 	assert.match(sendFailureHint(133010), /WhatsApp Business App/);
 	assert.match(sendFailureHint(131042), /Meta billing/);
 	assert.match(sendFailureHint(131000), /send it again/);
@@ -146,6 +150,8 @@ check('anything the API might accept passes the local guard untouched', () => {
 		'+55 11 99999-9999', // formatting is Meta's call (API trims, Meta normalizes)
 		' 1234567890123456\n', // surrounding whitespace is trimmed server-side
 		'psid_123', // wrong for FB/IG, but that rule lives on the API (needs channel type)
+		'US.12345678901234567890', // WhatsApp user ID (BSUID): the API routes it to Meta's `recipient`
+		'US.ENT.12345678901234567890', // parent BSUID
 		'1',
 		42, // a number from an expression is still a digit string
 	]) {

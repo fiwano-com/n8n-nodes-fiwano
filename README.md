@@ -266,7 +266,8 @@ Key fields available in expressions after the trigger:
 |---|---|
 | `{{ $json.channel_id }}` | Channel that received the message |
 | `{{ $json.channel_type }}` | `whatsapp` / `instagram` / `facebook` |
-| `{{ $json.data.from }}` | Sender ID — use as `recipient` when replying |
+| `{{ $json.data.from }}` | Sender ID — use as `recipient` when replying. WhatsApp: the phone number, or the WhatsApp user ID (e.g. `US.12345678901234567890`) when WhatsApp does not share the phone |
+| `{{ $json.data.user_id }}` | Who the user is — store it as the contact key. WhatsApp: the WhatsApp user ID (can be `null`); Instagram / Facebook: the same IGSID / PSID as `from` |
 | `{{ $json.data.from_name }}` | Sender name (WhatsApp only; `null` on Instagram/Facebook) |
 | `{{ $json.data.text }}` | Message text (for `type: text` messages) |
 | `{{ $json.data.button_id }}` | Present only when the user tapped a button, quick reply or list row: the ID you set (see below) |
@@ -368,6 +369,7 @@ A `message.echo` event uses the same envelope as every other event; the `data` b
 |---|---|
 | `{{ $json.data.message_id }}` | A Fiwano UUID, **stable** across redeliveries — deduplicate on it |
 | `{{ $json.data.recipient }}` | Who the message was sent to, in the same format the send operations accept — reply to it directly |
+| `{{ $json.data.user_id }}` | The same user's stable ID, as in `message.received` |
 | `{{ $json.data.status }}` | Always `"sent"` (the message exists in the conversation; there is no separate `message.sent` for echoes) |
 | `{{ $json.data.type }}` | `text`, `image`, `audio`, `video`, `document`, `share`, or `unsupported` — same values as `message.received` |
 | `{{ $json.data.text }}` / `{{ $json.data.caption }}` | The text, or the caption on a media echo |
@@ -442,18 +444,21 @@ advice from this table:
 | `error_code` | What it means | What to do |
 |---|---|---|
 | `100` | Meta rejected a parameter (recipient, text, media URL or size) | Read `error`; check the recipient format, `media_url`, `media_type` and file size |
-| `10` | Unrelated causes; the text in `error` says which: Messenger / Instagram 24-hour window closed, another app controls the conversation, the Page is restricted by Meta, or Meta denies the action for the account | Window: wait for the user to write again. Routing: make Fiwano the *Default routing app*. Restricted Page: check Account Quality in Meta Business Suite. Otherwise check the account in Meta Business Settings — see [Error 10](https://fiwano.com/documentation/errors#error-10) |
+| `10` | Unrelated causes; the text in `error` says which: Messenger / Instagram 24-hour window closed, another app controls the conversation, the Page is restricted by Meta; WhatsApp account billed through another business's line of credit; or Meta denies the action for the account | Window: wait for the user to write again. Routing: make Fiwano the *Default routing app*. Restricted Page: check Account Quality in Meta Business Suite. WhatsApp *Application does not have permission for this action*: the account is billed through another business's line of credit (for example a previous WhatsApp provider) — add your own payment method in WhatsApp Manager → Overview. Otherwise check the account in Meta Business Settings — see [Error 10](https://fiwano.com/documentation/errors#error-10) |
 | `200` | Meta does not allow this account to send — **not** a token problem, the channel stays connected | Check the account in Meta Business Settings |
 | `190` | Access token expired or revoked | Reconnect the channel |
 | `551` | Messenger / Instagram: this person cannot be messaged now (blocked the Page, closed the chat, never messaged it) | Nothing on your side; only they can lift it. Do not resend automatically |
 | `803` | Meta does not know this recipient | Check the identifier |
 | `131026` | Recipient is not reachable on WhatsApp | Verify the number |
+| `131031` | Meta restricted or disabled the WhatsApp Business account, or could not verify its data | See the reason and request a review in Business Support Home (Meta Business Suite → Account Overview) |
+| `131037` | The WhatsApp number has no approved display name; until it is approved, a Meta-provided +1 555 number sends only 5 messages in 24 hours | Check the display name in WhatsApp Manager → Phone numbers; if Meta declined it, change it and submit again |
 | `131042` | Payment problem on the WhatsApp Business account (no payment method attached, credit line over its limit, …) — Meta's billing, not your Fiwano subscription | Fix billing for the account in Meta, then resend (see below) |
 | `131047` | Outside the 24h window (WhatsApp) | Switch to Send Template |
 | `131052` | Meta could not download from `media_url` | URL unreachable, expired signature, or wrong Content-Type — verify the URL works in a fresh request |
 | `131053` | Format/size unsupported, or Meta rate-limited your hosting provider's network | Retry; if persistent, use AWS S3 / GCS / Cloudflare R2 |
 | `131000` | WhatsApp: an internal error at Meta (*Something went wrong*). Send Text / Send Media / Send Interactive retry it and come back `queued` | Nothing to fix; send again |
 | `131056`, `131057` | Send Template: too many messages to this recipient in a short time, or the WhatsApp Business account is in maintenance mode (Send Text / Send Media / Send Interactive retry these and come back `queued`) | Wait, then send again |
+| `131062` | Send Template: an authentication template cannot be sent to a WhatsApp user ID | Send it to the user's phone number |
 | `132000`, `132012` | Send Template: the variables do not match the template | Check the values and their count for each component |
 | `132001` | Send Template: Meta does not have this template approved in this language | Check the template name, language and status (Template → Get Many) |
 | `132015`, `132016` | Send Template: Meta paused or disabled the template (low quality) | Check it in WhatsApp Manager, or use another approved template |
@@ -478,7 +483,8 @@ These are ordinary node errors (HTTP `400`/`422`), independent of the option abo
 
 - **Recipient** empty, or without any digit (a common sign of a broken expression —
   `{{ $json.data }}` becomes `[object Object]`, a missing field becomes empty), or not a
-  numeric PSID/IGSID on a Messenger/Instagram channel → `invalid_recipient`. The node
+  numeric PSID/IGSID on a Messenger/Instagram channel → `invalid_recipient`. On WhatsApp
+  the recipient is a phone number or a WhatsApp user ID — pass `data.from` unchanged. The node
   checks the first two cases itself before making the request and tells you to use
   `{{ $json.data.from }}`. Note that delivery-status events (`delivered`, `read`) carry
   `data.recipient`, not `data.from` — there is no sender to reply to.

@@ -473,11 +473,11 @@ export function sendFailureHint(errorCode: unknown): string | undefined {
 	const code = typeof errorCode === 'number' ? errorCode : Number(errorCode);
 	switch (code) {
 		case 10:
-			return 'Meta returns 10 for unrelated causes; the error text says which. Messenger / Instagram: more than 24 hours since the user last wrote (wait for them to write again), Fiwano is not the app in control of the conversation (make Fiwano the Default routing app in the Page\'s conversation routing), or Meta restricted the Page from sending (check Account Quality in Meta Business Suite). Otherwise Meta denies this action for the account: check it in Meta Business Settings.';
+			return 'Meta returns 10 for unrelated causes; the error text says which. Messenger / Instagram: more than 24 hours since the user last wrote (wait for them to write again), Fiwano is not the app in control of the conversation (make Fiwano the Default routing app in the Page\'s conversation routing), or Meta restricted the Page from sending (check Account Quality in Meta Business Suite). WhatsApp, "Application does not have permission for this action": the account is billed through another business\'s line of credit, for example a previous WhatsApp provider — not a token problem, the channel stays connected; add your own payment method in WhatsApp Manager → Overview, and if that provider\'s line of credit is still the payment method, ask them to remove it first. Otherwise Meta denies this action for the account: check it in Meta Business Settings.';
 		case 200:
 			return 'Meta does not allow this account to send. Not a token problem: the channel stays connected and keeps receiving. Check the account in Meta Business Settings.';
 		case 100:
-			return 'Meta rejected a parameter. Check the recipient (phone number / PSID / IGSID), the text, or the media URL and size.';
+			return 'Meta rejected a parameter. Check the recipient (phone number / WhatsApp user ID / PSID / IGSID), the text, or the media URL and size.';
 		case 190:
 			return 'The channel token is expired or revoked. Reconnect the channel in the Fiwano portal.';
 		case 368:
@@ -490,6 +490,10 @@ export function sendFailureHint(errorCode: unknown): string | undefined {
 			return 'WhatsApp reported an internal error at Meta ("Something went wrong"). Nothing to fix in the request: send it again.';
 		case 131026:
 			return 'The recipient is not reachable on WhatsApp. Verify the number.';
+		case 131031:
+			return 'Meta has restricted or disabled the WhatsApp Business Account, or could not verify its data. See the reason and request a review in Business Support Home (Meta Business Suite → Account Overview).';
+		case 131037:
+			return 'The WhatsApp number has no approved display name. Until Meta approves one, a Meta-provided +1 555 number can send only 5 messages in 24 hours. Check the display name status in WhatsApp Manager → Phone numbers; if Meta declined it, change the name and submit it again.';
 		case 131042:
 			return 'Payment problem on the WhatsApp Business Account (for example no payment method attached). This is Meta billing, not your Fiwano subscription: fix billing for the account in Meta Business Settings, then resend.';
 		case 131047:
@@ -504,6 +508,8 @@ export function sendFailureHint(errorCode: unknown): string | undefined {
 			return 'Too many messages to this recipient in a short time. Wait before sending to them again.';
 		case 131057:
 			return 'The WhatsApp Business Account is in maintenance mode (for example a throughput upgrade). Usually temporary: send again later.';
+		case 131062:
+			return 'Authentication templates cannot be sent to a WhatsApp user ID. Send it to the user\'s phone number.';
 		case 132000:
 		case 132012:
 			return 'The template variables do not match the template. Check the values and their count for each component.';
@@ -832,7 +838,7 @@ export function recipientProblem(recipient: unknown): { message: string; descrip
 			message: `Recipient "${shown}" contains no digits.`,
 			description: objectLike
 				? `The value is a serialized object — use its "from" field, e.g. {{ $json.data.from }} rather than {{ $json.data }}. ${RECIPIENT_HELP}`
-				: `A recipient is a phone number (WhatsApp), IGSID (Instagram) or PSID (Facebook), all numeric. ${RECIPIENT_HELP}`,
+				: `A recipient is a phone number or WhatsApp user ID (WhatsApp), IGSID (Instagram) or PSID (Facebook) — all contain digits. ${RECIPIENT_HELP}`,
 		};
 	}
 	return undefined;

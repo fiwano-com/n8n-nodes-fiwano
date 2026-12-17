@@ -63,7 +63,7 @@ export const messageFields: INodeProperties[] = [
 		default: '',
 		required: true,
 		placeholder: 'e.g. 1234567890',
-		description: 'Phone number without + (WhatsApp), IGSID (Instagram), or PSID (Facebook)',
+		description: 'Phone number without + or WhatsApp user ID (WhatsApp), IGSID (Instagram), or PSID (Facebook)',
 		hint: 'To reply, use {{ $json.data.from }} from a Fiwano Trigger',
 		displayOptions: {
 			show: { resource: ['message'] },
