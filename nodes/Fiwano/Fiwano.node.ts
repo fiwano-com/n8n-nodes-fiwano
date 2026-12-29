@@ -25,6 +25,7 @@ import {
 	pathSegment,
 	recipientProblem,
 	registerNumberBody,
+	setupUrlBody,
 	subscriptionStatusFilter,
 	templateVariables,
 	textBody,
@@ -256,10 +257,8 @@ async function executeChannel(
 	if (operation === 'setupUrl') {
 		const channelType = this.getNodeParameter('channelType', i) as string;
 		const redirectUri = this.getNodeParameter('redirectUri', i) as string;
-		return fiwanoApiRequest.call(this, 'POST', '/channels/setup-url', {
-			channel_type: channelType,
-			redirect_uri: redirectUri,
-		});
+		const extra = this.getNodeParameter('setupAdditionalFields', i, {}) as IDataObject;
+		return fiwanoApiRequest.call(this, 'POST', '/channels/setup-url', setupUrlBody(channelType, redirectUri, extra.language));
 	}
 	if (operation === 'exchangeCode') {
 		const code = this.getNodeParameter('code', i) as string;

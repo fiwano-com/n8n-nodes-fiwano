@@ -132,6 +132,29 @@ export const channelFields: INodeProperties[] = [
 			show: { resource: ['channel'], operation: ['setupUrl'] },
 		},
 	},
+	{
+		displayName: 'Additional Fields',
+		name: 'setupAdditionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: {
+			show: { resource: ['channel'], operation: ['setupUrl'] },
+		},
+		options: [
+			{
+				displayName: 'Language',
+				name: 'language',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. es',
+				// Concatenated on purpose: the miscased-id lint rule checks plain
+				// literals only and would turn the language code `id` into `ID`.
+				description: 'Language of the Fiwano page the user sees before Meta\'s window: ar, en, es, fr, id, ka, pt-BR or sr. ' +
+					'A locale such as es-MX works too. English when empty or not supported. The user can switch it on the page.',
+			},
+		],
+	},
 
 	// ── Exchange Setup Code ──────────────────────────────────────────
 	{

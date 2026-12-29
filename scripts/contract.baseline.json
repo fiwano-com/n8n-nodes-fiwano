@@ -224,6 +224,25 @@
             }
           }
         },
+        "setupAdditionalFields[operation=setupUrl,resource=channel]": {
+          "type": "collection",
+          "required": false,
+          "displayOptions": {
+            "show": {
+              "resource": [
+                "channel"
+              ],
+              "operation": [
+                "setupUrl"
+              ]
+            }
+          }
+        },
+        "setupAdditionalFields[operation=setupUrl,resource=channel].language": {
+          "type": "string",
+          "required": false,
+          "displayOptions": null
+        },
         "code[operation=exchangeCode,resource=channel]": {
           "type": "string",
           "required": true,

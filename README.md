@@ -124,6 +124,7 @@ The API flow runs once per channel (WhatsApp number / Instagram account / Facebo
 
 1. Add a **Fiwano** node → Resource: **Channel** → Operation: **Generate Setup URL**
    - Select channel type, provide your redirect URI (must be registered via **Redirect URI → Add**)
+   - Optionally add **Language** in Additional Fields to open the Fiwano page in your customer's language: `ar`, `en`, `es`, `fr`, `id`, `ka`, `pt-BR` or `sr`. A locale such as `es-MX` works too, and a language that is not supported gives English. The user can also switch it on the page; Meta's own window is not affected. See [Connect page language](https://fiwano.com/documentation/channels#connect-page-language)
    - Run the node → copy the `setup_url` from the output
 2. Open that URL in a browser and connect the channel in Meta's window
 3. Add another **Fiwano** node → **Channel → Exchange Setup Code**
@@ -154,7 +155,7 @@ only some items, put an IF node before it.
 Every channel returned by **Channel → Get** and **Channel → Get Many** carries `health`.
 `health.status` is `ok`, or `action_required` when Meta no longer lets Fiwano work with
 the account or number (access or a permission revoked, a WhatsApp number removed, an
-account blocked by Meta); `health.reason` is Meta's error text and `health.since` when it
+account blocked by Meta, message access turned off in the Instagram app); `health.reason` is Meta's error text and `health.since` when it
 was detected. The channel stays active, but sends may fail until the cause is fixed in
 Meta or the same account is connected again with **Generate Setup URL**. A scheduled
 workflow that checks `health.status` can alert you. See
@@ -438,34 +439,10 @@ only by being replaced with a fresh Fiwano node from the palette.
 
 #### What the failure means
 
-`error_code` is Meta's code, passed through unchanged, and the error hint repeats the
-advice from this table:
-
-| `error_code` | What it means | What to do |
-|---|---|---|
-| `100` | Meta rejected a parameter (recipient, text, media URL or size) | Read `error`; check the recipient format, `media_url`, `media_type` and file size |
-| `10` | Unrelated causes; the text in `error` says which: Messenger / Instagram 24-hour window closed, another app controls the conversation, the Page is restricted by Meta; WhatsApp account billed through another business's line of credit; or Meta denies the action for the account | Window: wait for the user to write again. Routing: make Fiwano the *Default routing app*. Restricted Page: check Account Quality in Meta Business Suite. WhatsApp *Application does not have permission for this action*: the account is billed through another business's line of credit (for example a previous WhatsApp provider) — add your own payment method in WhatsApp Manager → Overview. Otherwise check the account in Meta Business Settings — see [Error 10](https://fiwano.com/documentation/errors#error-10) |
-| `200` | Meta does not allow this account to send — **not** a token problem, the channel stays connected | Check the account in Meta Business Settings |
-| `190` | Access token expired or revoked | Reconnect the channel |
-| `551` | Messenger / Instagram: this person cannot be messaged now (blocked the Page, closed the chat, never messaged it) | Nothing on your side; only they can lift it. Do not resend automatically |
-| `803` | Meta does not know this recipient | Check the identifier |
-| `131026` | Recipient is not reachable on WhatsApp | Verify the number |
-| `131031` | Meta restricted or disabled the WhatsApp Business account, or could not verify its data | See the reason and request a review in Business Support Home (Meta Business Suite → Account Overview) |
-| `131037` | The WhatsApp number has no approved display name; until it is approved, a Meta-provided +1 555 number sends only 5 messages in 24 hours | Check the display name in WhatsApp Manager → Phone numbers; if Meta declined it, change it and submit again |
-| `131042` | Payment problem on the WhatsApp Business account (no payment method attached, credit line over its limit, …) — Meta's billing, not your Fiwano subscription | Fix billing for the account in Meta, then resend (see below) |
-| `131047` | Outside the 24h window (WhatsApp) | Switch to Send Template |
-| `131052` | Meta could not download from `media_url` | URL unreachable, expired signature, or wrong Content-Type — verify the URL works in a fresh request |
-| `131053` | Format/size unsupported, or Meta rate-limited your hosting provider's network | Retry; if persistent, use AWS S3 / GCS / Cloudflare R2 |
-| `131000` | WhatsApp: an internal error at Meta (*Something went wrong*). Send Text / Send Media / Send Interactive retry it and come back `queued` | Nothing to fix; send again |
-| `131056`, `131057` | Send Template: too many messages to this recipient in a short time, or the WhatsApp Business account is in maintenance mode (Send Text / Send Media / Send Interactive retry these and come back `queued`) | Wait, then send again |
-| `131062` | Send Template: an authentication template cannot be sent to a WhatsApp user ID | Send it to the user's phone number |
-| `132000`, `132012` | Send Template: the variables do not match the template | Check the values and their count for each component |
-| `132001` | Send Template: Meta does not have this template approved in this language | Check the template name, language and status (Template → Get Many) |
-| `132015`, `132016` | Send Template: Meta paused or disabled the template (low quality) | Check it in WhatsApp Manager, or use another approved template |
-| `133010` | The WhatsApp number is not registered on the WhatsApp Business Platform — the *WhatsApp Business App* connection was not completed | Reconnect the channel choosing *WhatsApp Business App* and finish the connection step in the app |
-
-Codes outside the table are passed through as Meta returns them; the full list is in the
-[API documentation](https://fiwano.com/documentation/errors#send-error-codes).
+`error_code` is Meta's code, passed through unchanged. With **Error on Failed Send** on, the
+error hint says what to do for the common codes, and for any other code it links to the full
+table: [Send error codes](https://fiwano.com/documentation/errors#send-error-codes) — what each
+code means, whether Fiwano retries it and how to fix it.
 
 **`131042` and paid WhatsApp replies.** Replies inside the 24h window are free for the
 first 1,000 a month per number; Meta bills the replies after that, and every template.

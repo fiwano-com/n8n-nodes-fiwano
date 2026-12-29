@@ -464,10 +464,14 @@ export function isFailedSend(response: IDataObject | undefined): boolean {
 	return response.status === 'failed' || response.success === false;
 }
 
+/** The public table of Meta send error codes: always current, for any node version. */
+const SEND_ERROR_CODES_URL = 'https://fiwano.com/documentation/errors#send-error-codes';
+
 /**
- * Actionable next step for a Meta send error code, mirroring the public
- * "Send error codes" table so the workflow author is not left with only Meta's
- * text. Codes outside the table get no hint rather than a guess.
+ * Actionable next step for a Meta send error code, in line with the public
+ * "Send error codes" table, so the workflow author reads the advice where the
+ * failure is shown. A code without a hint here gets no guess: the error links
+ * to that table instead (see FiwanoSendFailedError).
  */
 export function sendFailureHint(errorCode: unknown): string | undefined {
 	const code = typeof errorCode === 'number' ? errorCode : Number(errorCode);
@@ -475,7 +479,9 @@ export function sendFailureHint(errorCode: unknown): string | undefined {
 		case 10:
 			return 'Meta returns 10 for unrelated causes; the error text says which. Messenger / Instagram: more than 24 hours since the user last wrote (wait for them to write again), Fiwano is not the app in control of the conversation (make Fiwano the Default routing app in the Page\'s conversation routing), or Meta restricted the Page from sending (check Account Quality in Meta Business Suite). WhatsApp, "Application does not have permission for this action": the account is billed through another business\'s line of credit, for example a previous WhatsApp provider — not a token problem, the channel stays connected; add your own payment method in WhatsApp Manager → Overview, and if that provider\'s line of credit is still the payment method, ask them to remove it first. Otherwise Meta denies this action for the account: check it in Meta Business Settings.';
 		case 200:
-			return 'Meta does not allow this account to send. Not a token problem: the channel stays connected and keeps receiving. Check the account in Meta Business Settings.';
+			// One code, different causes; the send response carries no error_subcode,
+			// so the hint covers both and Channel → Get tells them apart.
+			return 'Meta does not allow this account to send. Instagram: message access is probably turned off; then Channel → Get shows health.status action_required and nothing is received either. The account owner turns it on in the Instagram app: Settings → Messages and story replies → Message requests → Connected tools → Allow access to messages; reconnecting the channel does not help. WhatsApp: not a token problem, the channel stays connected and keeps receiving; check the account in Meta Business Settings.';
 		case 100:
 			return 'Meta rejected a parameter. Check the recipient (phone number / WhatsApp user ID / PSID / IGSID), the text, or the media URL and size.';
 		case 190:
@@ -488,6 +494,8 @@ export function sendFailureHint(errorCode: unknown): string | undefined {
 			return 'Meta does not know this recipient. Check the identifier.';
 		case 131000:
 			return 'WhatsApp reported an internal error at Meta ("Something went wrong"). Nothing to fix in the request: send it again.';
+		case 131005:
+			return 'Meta denied access to send from this WhatsApp account. The error text names the access token, but the cause can be billing. Check the payment method in WhatsApp Manager → Overview: if a previous provider\'s line of credit is still there, ask that provider to remove it, then add your own card. If your own card is already there, reconnect the channel.';
 		case 131026:
 			return 'The recipient is not reachable on WhatsApp. Verify the number.';
 		case 131031:
@@ -547,7 +555,9 @@ export class FiwanoSendFailedError extends NodeOperationError {
 			itemIndex,
 			description:
 				sendFailureHint(code) ??
-				'Fiwano did not retry this send. Fix the cause before sending again; for Send Text, Send Media and Send Interactive the channel owner also gets a delivery digest email.',
+				'Fiwano did not retry this send. Fix the cause before sending again' +
+					(suffix ? `; what the code means and what to do: ${SEND_ERROR_CODES_URL} .` : '.') +
+					' For Send Text, Send Media and Send Interactive the channel owner also gets a delivery digest email.',
 		});
 		this.response = response;
 	}
@@ -645,6 +655,19 @@ export function markReadBody(channelId: string, recipient: string, messageId: un
 /** A Mark as Read response Meta refused (`200` + `success: false`). */
 export function isRefusedMarkRead(response: IDataObject | undefined): boolean {
 	return Boolean(response && typeof response === 'object' && response.success === false);
+}
+
+/**
+ * Channel → Generate Setup URL's request body. `language` is sent only when
+ * given, so a node without the option sends the request it sent before. The
+ * value goes out as typed (trimmed): the API accepts regional variants and
+ * answers an unsupported language with English, never an error.
+ */
+export function setupUrlBody(channelType: string, redirectUri: string, language: unknown): IDataObject {
+	const body: IDataObject = { channel_type: channelType, redirect_uri: redirectUri };
+	const value = language === undefined || language === null ? '' : String(language).trim();
+	if (value) body.language = value;
+	return body;
 }
 
 /**

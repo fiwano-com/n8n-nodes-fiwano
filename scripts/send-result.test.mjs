@@ -36,6 +36,7 @@ const {
 	recipientProblem,
 	registerNumberBody,
 	sendFailureHint,
+	setupUrlBody,
 	subscriptionStatusFilter,
 	templateVariables,
 	textBody,
@@ -77,6 +78,13 @@ check('known Meta codes get a hint, unknown ones none, string codes accepted', (
 	assert.match(sendFailureHint(10), /24 hours/);
 	assert.match(sendFailureHint(200), /Business Settings/);
 	assert.doesNotMatch(sendFailureHint(200), /routing|24 hours/);
+	// 200 covers two channels with opposite facts: on Instagram nothing is received
+	// either, so "keeps receiving" may be said about WhatsApp only.
+	assert.match(sendFailureHint(200), /Allow access to messages/);
+	assert.match(sendFailureHint(200), /WhatsApp: [^.]*keeps receiving/);
+	assert.doesNotMatch(sendFailureHint(200).split('WhatsApp:')[0], /keeps receiving/);
+	assert.match(sendFailureHint(131005), /line of credit/);
+	assert.match(sendFailureHint(131005), /reconnect the channel/);
 	assert.match(sendFailureHint(190), /Reconnect/);
 	assert.match(sendFailureHint(131062), /phone number/);
 	assert.match(sendFailureHint(131031), /Business Support Home/);
@@ -120,6 +128,16 @@ check('send failure without error text or code still produces a usable message',
 	assert.equal(err.message.startsWith('Send failed: Meta rejected the message'), true);
 	assert.match(err.description ?? '', /did not retry/);
 	assert.match(err.description ?? '', /Send Text, Send Media and Send Interactive/);
+	// Without a code there is nothing to look up in the table.
+	assert.doesNotMatch(err.description ?? '', /https:/);
+});
+
+check('a code without a hint links to the public error table', () => {
+	const err = new FiwanoSendFailedError(NODE, { success: false, status: 'failed', error: 'x', error_code: 424242 }, 0);
+	assert.match(err.description ?? '', /https:\/\/fiwano\.com\/documentation\/errors#send-error-codes /);
+	assert.match(err.description ?? '', /did not retry/);
+	const known = new FiwanoSendFailedError(NODE, { success: false, status: 'failed', error: 'x', error_code: 131047 }, 0);
+	assert.equal(known.description, sendFailureHint(131047));
 });
 
 // ── recipientProblem — the strict subset of the API preflight ────────────────
@@ -329,6 +347,18 @@ check('Send Text sends preview_url only when Link Preview is on', () => {
 	}
 	for (const on of [true, 'true', ' TRUE ']) {
 		assert.deepEqual(textBody('c1', '15550001', 'https://a.test', on), { ...base, preview_url: true });
+	}
+});
+
+// ── Channel → Generate Setup URL ─────────────────────────────────────────────
+check('Generate Setup URL sends language only when given, trimmed, otherwise unchanged', () => {
+	const base = { channel_type: 'instagram', redirect_uri: 'https://a.test/cb' };
+	// Absent / empty: the exact request the node sent before the option existed.
+	for (const none of [undefined, null, '', '   ']) {
+		assert.deepEqual(setupUrlBody('instagram', 'https://a.test/cb', none), base);
+	}
+	for (const [given, sent] of [['es', 'es'], [' pt-BR ', 'pt-BR'], ['es-MX', 'es-MX'], ['xx', 'xx']]) {
+		assert.deepEqual(setupUrlBody('instagram', 'https://a.test/cb', given), { ...base, language: sent });
 	}
 });
 
